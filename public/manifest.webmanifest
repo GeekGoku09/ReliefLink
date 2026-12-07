@@ -1,0 +1,10 @@
+{
+  "name": "ReliefLink",
+  "short_name": "ReliefLink",
+  "description": "A simulated flood-help coordination prototype",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f2",
+  "theme_color": "#102e35",
+  "icons": []
+}

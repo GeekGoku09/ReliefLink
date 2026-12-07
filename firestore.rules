@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function coordinator() { return signedIn() && request.auth.token.role == "coordinator"; }
+    function ownsRequest(requestId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/requestsPublic/$(requestId)).data.requesterUid == request.auth.uid;
+    }
+    function assignedHelper(requestId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/requestsPublic/$(requestId)).data.assignedVolunteerUid == request.auth.uid;
+    }
+    match /requestsPublic/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "requesterUid", "need", "areaLabel", "peopleCount", "status",
+          "reviewLevel", "reviewSignals", "createdAt", "assignedVolunteerUid"
+        ]);
+      allow read: if signedIn() && (
+        coordinator()
+        || resource.data.requesterUid == request.auth.uid
+        || resource.data.assignedVolunteerUid == request.auth.uid
+      );
+      allow update: if coordinator()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "status", "reviewLevel", "reviewSignals", "assignedVolunteerUid", "updatedAt"
+        ]);
+      allow delete: if false;
+    }
+    match /requestsPrivate/{requestId} {
+      allow get: if coordinator() || ownsRequest(requestId) || assignedHelper(requestId);
+      allow list: if coordinator();
+      allow create: if signedIn() && request.resource.data.requesterUid == request.auth.uid;
+      allow update: if coordinator();
+      allow delete: if false;
+    }
+    match /resources/{resourceId} {
+      allow read: if signedIn();
+      allow write: if coordinator();
+    }
+    match /volunteers/{volunteerUid} {
+      allow read: if signedIn() && (coordinator() || request.auth.uid == volunteerUid);
+      allow write: if coordinator();
+    }
+  }
+}
